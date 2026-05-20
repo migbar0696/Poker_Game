@@ -3,7 +3,9 @@ package gui;
 import game.PokerGame;
 import model.Player;
 import javax.swing.*;
-import java.util.*;
+import java.awt.FlowLayout;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Connects GUI to game logic - handles all game interactions
@@ -35,6 +37,23 @@ public class GameController {
         controlPanel.getCallButton().addActionListener(e -> handleCall());
         controlPanel.getRaiseButton().addActionListener(e -> handleRaise());
         controlPanel.getAllInButton().addActionListener(e -> handleAllIn());
+        
+        // Add player panels to window
+        setupPlayerPanels();
+    }
+    
+    /**
+     * Create and add player panels to the game window
+     */
+    private void setupPlayerPanels() {
+        JPanel playerContainer = window.getPlayerContainer();
+        playerContainer.setLayout(new FlowLayout(FlowLayout.CENTER, 20, 10));
+        
+        for (Player player : game.getPlayers()) {
+            PlayerPanel panel = new PlayerPanel(player.getName(), player.getChips());
+            playerPanels.add(panel);
+            playerContainer.add(panel);
+        }
     }
     
     /**
@@ -160,6 +179,15 @@ public class GameController {
         TablePanel tablePanel = window.getTablePanel();
         tablePanel.updatePot(game.getBettingManager().getPot().getTotal());
         tablePanel.updateStage(game.getCurrentStage().toString());
+        
+        // Update player panels
+        for (int i = 0; i < game.getPlayers().size(); i++) {
+            Player player = game.getPlayers().get(i);
+            PlayerPanel panel = playerPanels.get(i);
+            panel.updateChips(player.getChips());
+            panel.setFolded(player.hasFolded());
+            panel.setHandSize(player.getHandSize());
+        }
         
         // Update player information (simple version - console)
         Player currentPlayer = game.getBettingManager().getCurrentPlayer();
