@@ -1,7 +1,10 @@
 package gui;
 
+import model.Card;
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Displays the poker table with community cards and pot
@@ -9,11 +12,13 @@ import java.awt.*;
 public class TablePanel extends JPanel {
     private String potText;
     private String stageText;
+    private List<Card> communityCards;
     
     public TablePanel() {
         setBackground(new Color(0, 100, 0)); // Green table
         potText = "Pot: $0";
         stageText = "Pre-Flop";
+        communityCards = new ArrayList<>();
     }
     
     @Override
@@ -30,9 +35,34 @@ public class TablePanel extends JPanel {
         // Draw stage info
         g2d.drawString("Stage: " + stageText, 50, 100);
         
-        // Draw community cards placeholder
+        // Draw community cards
         g2d.drawString("Community Cards:", 50, 200);
-        drawCardPlaceholders(g2d, 50, 230, 5);
+        if (communityCards.isEmpty()) {
+            drawCardPlaceholders(g2d, 50, 230, 5);
+        } else {
+            drawCommunityCards(g2d, 50, 230);
+        }
+    }
+    
+    private void drawCommunityCards(Graphics2D g, int x, int y) {
+        for (int i = 0; i < communityCards.size(); i++) {
+            Card card = communityCards.get(i);
+            int cardX = x + (i * 80);
+            drawCard(g, card, cardX, y);
+        }
+    }
+    
+    private void drawCard(Graphics2D g, Card card, int x, int y) {
+        g.setColor(Color.WHITE);
+        g.fillRect(x, y, 70, 100);
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(2));
+        g.drawRect(x, y, 70, 100);
+        
+        // Draw card rank and suit
+        g.setFont(new Font("Arial", Font.BOLD, 16));
+        g.drawString(card.getRank().toString(), x + 10, y + 25);
+        g.drawString(card.getSuit().toString(), x + 40, y + 85);
     }
     
     private void drawCardPlaceholders(Graphics2D g, int x, int y, int count) {
@@ -52,6 +82,11 @@ public class TablePanel extends JPanel {
     
     public void updateStage(String stage) {
         stageText = stage;
+        repaint();
+    }
+    
+    public void setCommunityCards(List<Card> cards) {
+        this.communityCards = new ArrayList<>(cards);
         repaint();
     }
 }

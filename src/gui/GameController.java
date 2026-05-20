@@ -179,6 +179,7 @@ public class GameController {
         TablePanel tablePanel = window.getTablePanel();
         tablePanel.updatePot(game.getBettingManager().getPot().getTotal());
         tablePanel.updateStage(game.getCurrentStage().toString());
+        tablePanel.setCommunityCards(game.getCommunityCards());
         
         // Update player panels
         for (int i = 0; i < game.getPlayers().size(); i++) {
