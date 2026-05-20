@@ -1,177 +1,236 @@
 package game;
 
 import model.Card;
-import model.Rank;
-import model.Suit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * Evaluates poker hands and ranks them, including kicker comparison
+ * HandEvaluator evaluates Texas Hold'em hands.
+ * It takes a player's 2 hole cards and the 5 community cards (total 7 cards),
+ * generates all 21 combinations of 5 cards, and determines the best possible hand.
  */
 public class HandEvaluator {
-    
-    private List<Card> cards;
-    private Map<Rank, Integer> rankFrequency;
-    private Map<Suit, Integer> suitFrequency;
-    private List<Rank> sortedRanks;
-    
+
     /**
-     * Represents a hand's rank and kickers for comparison
+     * Represents the score of a 5-card hand, consisting of a HandType and ordered kicker values.
      */
-    public static class HandScore {
-        public HandRank rank;
-        public List<Integer> kickers; // Used for tie-breaking
-        
-        public HandScore(HandRank rank) {
-            this.rank = rank;
-            this.kickers = new ArrayList<>();
-        }
-        
-        public int compareTo(HandScore other) {
-            // First compare hand ranks
-            if (this.rank.getValue() != other.rank.getValue()) {
-                return Integer.compare(this.rank.getValue(), other.rank.getValue());
+    public static class HandScore implements Comparable<HandScore> {
+        public enum HandType {
+            HIGH_CARD("High Card", 1),
+            PAIR("Pair", 2),
+            TWO_PAIR("Two Pair", 3),
+            THREE_OF_A_KIND("Three of a Kind", 4),
+            STRAIGHT("Straight", 5),
+            FLUSH("Flush", 6),
+            FULL_HOUSE("Full House", 7),
+            FOUR_OF_A_KIND("Four of a Kind", 8),
+            STRAIGHT_FLUSH("Straight Flush", 9);
+
+            private final String name;
+            private final int strength;
+
+            HandType(String name, int strength) {
+                this.name = name;
+                this.strength = strength;
             }
-            
-            // If same rank, compare kickers
-            for (int i = 0; i < Math.min(this.kickers.size(), other.kickers.size()); i++) {
-                if (!this.kickers.get(i).equals(other.kickers.get(i))) {
-                    return Integer.compare(this.kickers.get(i), other.kickers.get(i));
+
+            public String getName() {
+                return name;
+            }
+
+            public int getStrength() {
+                return strength;
+            }
+        }
+
+        private final HandType type;
+        private final List<Integer> kickerValues; // Ranks ordered by frequency then value for tie-breaking
+
+        public HandScore(HandType type, List<Integer> kickerValues) {
+            this.type = type;
+            this.kickerValues = kickerValues;
+        }
+
+        public HandType getType() {
+            return type;
+        }
+
+        public List<Integer> getKickerValues() {
+            return kickerValues;
+        }
+
+        @Override
+        public int compareTo(HandScore other) {
+            // 1. Compare hand strength
+            if (this.type.getStrength() != other.type.getStrength()) {
+                return Integer.compare(this.type.getStrength(), other.type.getStrength());
+            }
+            // 2. Compare kicker values sequentially
+            for (int i = 0; i < Math.min(this.kickerValues.size(), other.kickerValues.size()); i++) {
+                int comp = Integer.compare(this.kickerValues.get(i), other.kickerValues.get(i));
+                if (comp != 0) {
+                    return comp;
                 }
             }
-            
-            return 0; // Hands are equal
+            return 0; // Absolute tie
+        }
+
+        @Override
+        public String toString() {
+            return type.getName();
         }
     }
-    
+
     /**
-     * Evaluates a 5-card poker hand and returns detailed score
+     * Evaluates the best 5-card combination out of 7 cards.
+     * @param holeCards 2 player hole cards
+     * @param communityCards 5 community cards
+     * @return The best HandScore
      */
-    public HandScore evaluateDetailed(List<Card> hand) {
-        if (hand.size() != 5) {
-            throw new IllegalArgumentException("Hand must have exactly 5 cards");
+    public static HandScore evaluateBestHand(List<Card> holeCards, List<Card> communityCards) {
+        List<Card> allCards = new ArrayList<>();
+        allCards.addAll(holeCards);
+        allCards.addAll(communityCards);
+
+        if (allCards.size() < 5) {
+            return new HandScore(HandScore.HandType.HIGH_CARD, Collections.singletonList(0));
         }
-        
-        this.cards = hand;
-        this.analyzeHand();
-        
-        // Check in order from best to worst
-        if (isRoyalFlush()) return createScore(HandRank.ROYAL_FLUSH);
-        if (isStraightFlush()) return createScore(HandRank.STRAIGHT_FLUSH);
-        if (isFourOfAKind()) return createScore(HandRank.FOUR_OF_A_KIND);
-        if (isFullHouse()) return createScore(HandRank.FULL_HOUSE);
-        if (isFlush()) return createScore(HandRank.FLUSH);
-        if (isStraight()) return createScore(HandRank.STRAIGHT);
-        if (isThreeOfAKind()) return createScore(HandRank.THREE_OF_A_KIND);
-        if (isTwoPair()) return createScore(HandRank.TWO_PAIR);
-        if (isOnePair()) return createScore(HandRank.ONE_PAIR);
-        
-        return createScore(HandRank.HIGH_CARD);
-    }
-    
-    /**
-     * Evaluates a 5-card poker hand
-     */
-    public HandRank evaluate(List<Card> hand) {
-        return evaluateDetailed(hand).rank;
-    }
-    
-    /**
-     * Create score with kickers
-     */
-    private HandScore createScore(HandRank rank) {
-        HandScore score = new HandScore(rank);
-        score.kickers.addAll(getKickers());
-        return score;
-    }
-    
-    /**
-     * Get kicker values in descending order
-     */
-    private List<Integer> getKickers() {
-        List<Integer> kickers = new ArrayList<>();
-        for (Rank rank : sortedRanks) {
-            kickers.add(rank.getValue());
+
+        // Generate all 21 combinations of 5 cards from 7 cards
+        List<List<Card>> combinations = new ArrayList<>();
+        for (int i = 0; i < allCards.size(); i++) {
+            for (int j = i + 1; j < allCards.size(); j++) {
+                List<Card> combo = new ArrayList<>();
+                for (int k = 0; k < allCards.size(); k++) {
+                    if (k != i && k != j) {
+                        combo.add(allCards.get(k));
+                    }
+                }
+                combinations.add(combo);
+            }
         }
-        return kickers;
+
+        HandScore bestScore = null;
+        for (List<Card> combo : combinations) {
+            HandScore score = evaluate5CardHand(combo);
+            if (bestScore == null || score.compareTo(bestScore) > 0) {
+                bestScore = score;
+            }
+        }
+
+        return bestScore;
     }
-    
+
     /**
-     * Count frequency of each rank and suit
+     * Evaluates a single 5-card hand.
      */
-    private void analyzeHand() {
-        this.rankFrequency = new HashMap<>();
-        this.suitFrequency = new HashMap<>();
+    public static HandScore evaluate5CardHand(List<Card> cards) {
+        // Sort cards descending by rank value
+        cards.sort((c1, c2) -> Integer.compare(c2.getRank().getValue(), c1.getRank().getValue()));
+
+        // Check Flush
+        boolean isFlush = true;
+        for (int i = 1; i < 5; i++) {
+            if (cards.get(i).getSuit() != cards.get(0).getSuit()) {
+                isFlush = false;
+                break;
+            }
+        }
+
+        // Check Straight
+        boolean isStraight = false;
+        int highestStraightCardVal = cards.get(0).getRank().getValue();
         
+        if (cards.get(0).getRank().getValue() - cards.get(4).getRank().getValue() == 4) {
+            isStraight = true;
+            for (int i = 0; i < 4; i++) {
+                if (cards.get(i).getRank().getValue() - cards.get(i + 1).getRank().getValue() != 1) {
+                    isStraight = false;
+                    break;
+                }
+            }
+        } else if (cards.get(0).getRank().getValue() == 14 && // Ace-5-4-3-2 straight
+                   cards.get(1).getRank().getValue() == 5 &&
+                   cards.get(2).getRank().getValue() == 4 &&
+                   cards.get(3).getRank().getValue() == 3 &&
+                   cards.get(4).getRank().getValue() == 2) {
+            isStraight = true;
+            highestStraightCardVal = 5; // A-5-4-3-2 has 5 as high straight card
+        }
+
+        // Group ranks by frequency to classify other hands
+        int[] counts = new int[15];
         for (Card card : cards) {
-            rankFrequency.put(card.getRank(), rankFrequency.getOrDefault(card.getRank(), 0) + 1);
-            suitFrequency.put(card.getSuit(), suitFrequency.getOrDefault(card.getSuit(), 0) + 1);
+            counts[card.getRank().getValue()]++;
         }
-        
-        // Sort ranks for analysis
-        this.sortedRanks = new ArrayList<>(rankFrequency.keySet());
-        this.sortedRanks.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
-    }
-    
-    private boolean isRoyalFlush() {
-        return isStraightFlush() && sortedRanks.get(0).getValue() == 14;
-    }
-    
-    private boolean isStraightFlush() {
-        return isStraight() && isFlush();
-    }
-    
-    private boolean isFourOfAKind() {
-        return rankFrequency.containsValue(4);
-    }
-    
-    private boolean isFullHouse() {
-        return rankFrequency.containsValue(3) && rankFrequency.containsValue(2);
-    }
-    
-    private boolean isFlush() {
-        return suitFrequency.containsValue(5);
-    }
-    
-    private boolean isStraight() {
-        if (rankFrequency.size() != 5) return false; // All different ranks
-        
-        int highest = sortedRanks.get(0).getValue();
-        int lowest = sortedRanks.get(4).getValue();
-        
-        // Normal straight
-        if (highest - lowest == 4) return true;
-        
-        // Ace-low straight (A-2-3-4-5)
-        if (highest == 14 && lowest == 2 && sortedRanks.get(3).getValue() == 3) {
-            return true;
+
+        class RankGroup implements Comparable<RankGroup> {
+            final int rank;
+            final int count;
+
+            RankGroup(int rank, int count) {
+                this.rank = rank;
+                this.count = count;
+            }
+
+            @Override
+            public int compareTo(RankGroup other) {
+                if (this.count != other.count) {
+                    return Integer.compare(other.count, this.count); // High frequency first
+                }
+                return Integer.compare(other.rank, this.rank); // High rank first
+            }
         }
-        
-        return false;
-    }
-    
-    private boolean isThreeOfAKind() {
-        return rankFrequency.containsValue(3) && !rankFrequency.containsValue(2);
-    }
-    
-    private boolean isTwoPair() {
-        int pairCount = 0;
-        for (int count : rankFrequency.values()) {
-            if (count == 2) pairCount++;
+
+        List<RankGroup> groups = new ArrayList<>();
+        for (int r = 2; r <= 14; r++) {
+            if (counts[r] > 0) {
+                groups.add(new RankGroup(r, counts[r]));
+            }
         }
-        return pairCount == 2;
-    }
-    
-    private boolean isOnePair() {
-        return rankFrequency.containsValue(2) && !rankFrequency.containsValue(3);
-    }
-    
-    /**
-     * Compares two hands. Returns positive if hand1 is better, negative if hand2 is better.
-     */
-    public int compareHands(List<Card> hand1, List<Card> hand2) {
-        HandScore score1 = evaluateDetailed(hand1);
-        HandScore score2 = evaluateDetailed(hand2);
-        return score1.compareTo(score2);
+        Collections.sort(groups);
+
+        // Map Hand Types
+        List<Integer> kickers = new ArrayList<>();
+        for (RankGroup g : groups) {
+            kickers.add(g.rank);
+        }
+
+        if (isFlush && isStraight) {
+            List<Integer> strFlushKicker = Collections.singletonList(highestStraightCardVal);
+            return new HandScore(HandScore.HandType.STRAIGHT_FLUSH, strFlushKicker);
+        }
+
+        if (groups.get(0).count == 4) {
+            return new HandScore(HandScore.HandType.FOUR_OF_A_KIND, kickers);
+        }
+
+        if (groups.get(0).count == 3 && groups.get(1).count == 2) {
+            return new HandScore(HandScore.HandType.FULL_HOUSE, kickers);
+        }
+
+        if (isFlush) {
+            return new HandScore(HandScore.HandType.FLUSH, kickers);
+        }
+
+        if (isStraight) {
+            List<Integer> strKicker = Collections.singletonList(highestStraightCardVal);
+            return new HandScore(HandScore.HandType.STRAIGHT, strKicker);
+        }
+
+        if (groups.get(0).count == 3) {
+            return new HandScore(HandScore.HandType.THREE_OF_A_KIND, kickers);
+        }
+
+        if (groups.get(0).count == 2 && groups.get(1).count == 2) {
+            return new HandScore(HandScore.HandType.TWO_PAIR, kickers);
+        }
+
+        if (groups.get(0).count == 2) {
+            return new HandScore(HandScore.HandType.PAIR, kickers);
+        }
+
+        return new HandScore(HandScore.HandType.HIGH_CARD, kickers);
     }
 }

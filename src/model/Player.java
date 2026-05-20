@@ -1,132 +1,101 @@
 package model;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Represents a player in the poker game.
- * Manages: name, chips, hole cards, betting status, and chip winnings.
+ * Player represents a poker player (either human or computer).
+ * It holds the player's status: hand cards, chip count, active bet, and folded state.
  */
 public class Player {
-    private String name;
+    private final String name;
     private int chips;
-    private ArrayList<Card> hand;
+    private final List<Card> hand;
     private boolean folded;
     private int currentBet;
-    
-    /**
-     * Constructor: Creates a player with initial chips
-     * @param name Player's name
-     * @param initialChips Starting chip amount
-     */
+
     public Player(String name, int initialChips) {
         this.name = name;
         this.chips = initialChips;
-        this.hand = new ArrayList<>();
+        this.hand = new ArrayList<>(2);
         this.folded = false;
         this.currentBet = 0;
     }
-    
-    // ========== CARD MANAGEMENT ==========
-    
+
+    public String getName() {
+        return name;
+    }
+
+    public int getChips() {
+        return chips;
+    }
+
+    public void addChips(int amount) {
+        if (amount > 0) {
+            this.chips += amount;
+        }
+    }
+
+    public List<Card> getHand() {
+        return hand;
+    }
+
+    public boolean isFolded() {
+        return folded;
+    }
+
+    public void setFolded(boolean folded) {
+        this.folded = folded;
+    }
+
+    public int getCurrentBet() {
+        return currentBet;
+    }
+
+    public void clearBet() {
+        this.currentBet = 0;
+    }
+
+    // --- Actions ---
+
     /**
-     * Adds a card to the player's hand
+     * Adds a hole card to the player's hand.
      */
     public void addCard(Card card) {
-        this.hand.add(card);
+        if (card != null && hand.size() < 2) {
+            hand.add(card);
+        }
     }
-    
+
     /**
-     * Returns the player's current hand
-     */
-    public ArrayList<Card> getHand() {
-        return this.hand;
-    }
-    
-    /**
-     * Clears the player's hand (for new round)
+     * Clears all cards in the player's hand.
      */
     public void clearHand() {
-        this.hand.clear();
+        hand.clear();
     }
-    
-    // ========== BETTING ACTIONS ==========
-    
+
     /**
-     * Player folds this round
+     * Sets the player's state to folded.
      */
     public void fold() {
         this.folded = true;
     }
-    
+
     /**
-     * Player places a bet and loses chips
-     * @param amount Amount to bet
+     * Places a bet. Deducts chips and adds to current bet.
+     * @param amount The chip amount to bet.
      */
     public void bet(int amount) {
-        if (amount > this.chips) {
-            amount = this.chips; // All-in if bet exceeds chips
+        if (amount < 0) return;
+        if (amount > chips) {
+            amount = chips; // Cap at all-in if called with too high amount
         }
-        this.chips -= amount;
-        this.currentBet += amount;
+        chips -= amount;
+        currentBet += amount;
     }
-    
-    /**
-     * Player wins the pot
-     */
-    public void winPot(int amount) {
-        this.chips += amount;
-    }
-    
-    // ========== STATE MANAGEMENT ==========
-    
-    /**
-     * Resets player for new round (clears hand, folded status, and bet)
-     */
-    public void resetForNewRound() {
-        this.hand.clear();
-        this.folded = false;
-        this.currentBet = 0;
-    }
-    
-    // ========== GETTERS ==========
-    
-    public String getName() {
-        return this.name;
-    }
-    
-    public int getChips() {
-        return this.chips;
-    }
-    
-    public boolean hasFolded() {
-        return this.folded;
-    }
-    
-    public int getCurrentBet() {
-        return this.currentBet;
-    }
-    
-    public int getHandSize() {
-        return this.hand.size();
-    }
-    
-    /**
-     * Check if player is still in the game (has chips and hasn't folded)
-     */
-    public boolean isActive() {
-        return this.chips > 0 && !this.folded;
-    }
-    
-    /**
-     * Check if player can bet (has chips left)
-     */
-    public boolean canBet() {
-        return this.chips > 0;
-    }
-    
+
     @Override
     public String toString() {
-        return name + " - Chips: " + chips + ", Hand: " + hand.size() + 
-               ", Folded: " + folded + ", Current Bet: " + currentBet;
+        return name + " (Chips: " + chips + ", Bet: " + currentBet + ", Hand: " + hand + (folded ? " [FOLDED]" : "") + ")";
     }
 }
