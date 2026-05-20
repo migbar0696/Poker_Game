@@ -1,4 +1,5 @@
 import gui.GameWindow;
+import gui.GameController;
 import game.PokerGame;
 import model.Player;
 import java.util.*;
@@ -19,10 +20,12 @@ public class Main {
         
         // Create window
         GameWindow window = new GameWindow();
-        window.setVisible(true);
         
-        // Start first round
-        game.startRound();
+        // Create controller (connects GUI to game logic)
+        GameController controller = new GameController(game, window);
+        
+        // Show window
+        window.setVisible(true);
         
         System.out.println("Poker game started!");
         System.out.println("Players: " + players.size());

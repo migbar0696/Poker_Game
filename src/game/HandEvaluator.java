@@ -6,7 +6,7 @@ import model.Suit;
 import java.util.*;
 
 /**
- * Evaluates poker hands and ranks them
+ * Evaluates poker hands and ranks them, including kicker comparison
  */
 public class HandEvaluator {
     
@@ -16,11 +16,38 @@ public class HandEvaluator {
     private List<Rank> sortedRanks;
     
     /**
-     * Evaluates a 5-card poker hand
-     * @param hand The 5 cards to evaluate
-     * @return The HandRank of this hand
+     * Represents a hand's rank and kickers for comparison
      */
-    public HandRank evaluate(List<Card> hand) {
+    public static class HandScore {
+        public HandRank rank;
+        public List<Integer> kickers; // Used for tie-breaking
+        
+        public HandScore(HandRank rank) {
+            this.rank = rank;
+            this.kickers = new ArrayList<>();
+        }
+        
+        public int compareTo(HandScore other) {
+            // First compare hand ranks
+            if (this.rank.getValue() != other.rank.getValue()) {
+                return Integer.compare(this.rank.getValue(), other.rank.getValue());
+            }
+            
+            // If same rank, compare kickers
+            for (int i = 0; i < Math.min(this.kickers.size(), other.kickers.size()); i++) {
+                if (!this.kickers.get(i).equals(other.kickers.get(i))) {
+                    return Integer.compare(this.kickers.get(i), other.kickers.get(i));
+                }
+            }
+            
+            return 0; // Hands are equal
+        }
+    }
+    
+    /**
+     * Evaluates a 5-card poker hand and returns detailed score
+     */
+    public HandScore evaluateDetailed(List<Card> hand) {
         if (hand.size() != 5) {
             throw new IllegalArgumentException("Hand must have exactly 5 cards");
         }
@@ -29,17 +56,44 @@ public class HandEvaluator {
         this.analyzeHand();
         
         // Check in order from best to worst
-        if (isRoyalFlush()) return HandRank.ROYAL_FLUSH;
-        if (isStraightFlush()) return HandRank.STRAIGHT_FLUSH;
-        if (isFourOfAKind()) return HandRank.FOUR_OF_A_KIND;
-        if (isFullHouse()) return HandRank.FULL_HOUSE;
-        if (isFlush()) return HandRank.FLUSH;
-        if (isStraight()) return HandRank.STRAIGHT;
-        if (isThreeOfAKind()) return HandRank.THREE_OF_A_KIND;
-        if (isTwoPair()) return HandRank.TWO_PAIR;
-        if (isOnePair()) return HandRank.ONE_PAIR;
+        if (isRoyalFlush()) return createScore(HandRank.ROYAL_FLUSH);
+        if (isStraightFlush()) return createScore(HandRank.STRAIGHT_FLUSH);
+        if (isFourOfAKind()) return createScore(HandRank.FOUR_OF_A_KIND);
+        if (isFullHouse()) return createScore(HandRank.FULL_HOUSE);
+        if (isFlush()) return createScore(HandRank.FLUSH);
+        if (isStraight()) return createScore(HandRank.STRAIGHT);
+        if (isThreeOfAKind()) return createScore(HandRank.THREE_OF_A_KIND);
+        if (isTwoPair()) return createScore(HandRank.TWO_PAIR);
+        if (isOnePair()) return createScore(HandRank.ONE_PAIR);
         
-        return HandRank.HIGH_CARD;
+        return createScore(HandRank.HIGH_CARD);
+    }
+    
+    /**
+     * Evaluates a 5-card poker hand
+     */
+    public HandRank evaluate(List<Card> hand) {
+        return evaluateDetailed(hand).rank;
+    }
+    
+    /**
+     * Create score with kickers
+     */
+    private HandScore createScore(HandRank rank) {
+        HandScore score = new HandScore(rank);
+        score.kickers.addAll(getKickers());
+        return score;
+    }
+    
+    /**
+     * Get kicker values in descending order
+     */
+    private List<Integer> getKickers() {
+        List<Integer> kickers = new ArrayList<>();
+        for (Rank rank : sortedRanks) {
+            kickers.add(rank.getValue());
+        }
+        return kickers;
     }
     
     /**
@@ -116,9 +170,8 @@ public class HandEvaluator {
      * Compares two hands. Returns positive if hand1 is better, negative if hand2 is better.
      */
     public int compareHands(List<Card> hand1, List<Card> hand2) {
-        HandRank rank1 = evaluate(hand1);
-        HandRank rank2 = evaluate(hand2);
-        
-        return Integer.compare(rank1.getValue(), rank2.getValue());
+        HandScore score1 = evaluateDetailed(hand1);
+        HandScore score2 = evaluateDetailed(hand2);
+        return score1.compareTo(score2);
     }
 }
